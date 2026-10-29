@@ -15,7 +15,8 @@ RUN curl -fsSL https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_
 # opnieuw verbinden. Laat 'ttyd' (een wrapper) die pagina altijd gebruiken. Zo werkt ook een
 # eigen 'command:' in docker-compose zonder aanpassing.
 # De wrapper zet ook -a aan, zodat de pagina na het opnieuw verbinden de open sessie aan het
-# menu kan meegeven (?arg=<sessie>), en een vaste titel (titleFixed).
+# menu kan meegeven (?arg=<sessie>), en een vaste titel (titleFixed). disableLeaveAlert haalt de
+# vraag "Close terminal?" weg bij herladen of sluiten: tmux draait door, er gaat niets verloren.
 COPY pwa.html icon.png /tmp/pwa/
 RUN /usr/local/lib/ttyd -p 7999 -i lo true & P=$!; \
     curl -fsS --compressed --retry 10 --retry-connrefused --retry-delay 1 \
@@ -29,7 +30,7 @@ RUN /usr/local/lib/ttyd -p 7999 -i lo true & P=$!; \
  && grep -q 'name="viewport"' /usr/local/share/ttyd-index.html \
  && grep -q 'id = "keybar"' /usr/local/share/ttyd-index.html \
  && rm -rf /tmp/pwa \
- && printf '#!/bin/sh\nexec /usr/local/lib/ttyd -I /usr/local/share/ttyd-index.html -a -t titleFixed=Claude "$@"\n' > /usr/local/bin/ttyd \
+ && printf '#!/bin/sh\nexec /usr/local/lib/ttyd -I /usr/local/share/ttyd-index.html -a -t titleFixed=Claude -t disableLeaveAlert=true "$@"\n' > /usr/local/bin/ttyd \
  && chmod +x /usr/local/bin/ttyd
 
 # Docker CLI (alleen de client), om via de socket in claude-code te komen

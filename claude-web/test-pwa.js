@@ -209,6 +209,28 @@ const show = (s) => JSON.stringify(s);
     await load(async () => {});
   });
 
+  await test("verbinding weg, ttyd verbindt zelf opnieuw: ook met ?arg=", async () => {
+    // Net herladen, dus de pagina herlaadt niet nog eens en ttyd verbindt zelf opnieuw. Die
+    // gebruikte eerst de URL van het laden van de pagina: na het openen van een andere sessie
+    // kwam je dan in het menu of in de vorige sessie.
+    await termWrite("\x1b]0;tmux:pwtest2\x07");
+    await page.evaluate(() => window.__ws[window.__ws.length - 1].close(4000));
+    await page.waitForFunction(() => window.__ws.length > 1, null, { timeout: 10000 });
+    const ws = await page.evaluate(() => window.__ws[window.__ws.length - 1].url);
+    check(new URL(ws).searchParams.get("arg") === "pwtest2", `websocket naar ${ws}`);
+    await waitMenu();
+    await takeSent();
+  });
+
+  await test("herladen of sluiten: geen vraag 'Close terminal?'", async () => {
+    const asked = await page.evaluate(() => {
+      const e = new Event("beforeunload", { cancelable: true });
+      dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    check(!asked, "ttyd vraagt nog om bevestiging (disableLeaveAlert)");
+  });
+
   await test("terug naar menu in de titel: ?arg= verdwijnt, ☰ herlaadt", async () => {
     await termWrite("\x1b]0;menu\x07");
     check(!new URL(page.url()).searchParams.has("arg"), `URL is ${page.url()}`);

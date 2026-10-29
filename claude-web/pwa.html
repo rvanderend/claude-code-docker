@@ -38,8 +38,12 @@
     try { sessionStorage.setItem("claudeReload", Date.now()); } catch (e) {}
     location.reload();
   }
+  // ttyd verbindt na een korte onderbreking ook zelf opnieuw, maar met de URL van toen de pagina
+  // laadde. Geef hem de huidige ?arg mee, anders komt hij in het menu in plaats van in de sessie.
   window.WebSocket = new Proxy(window.WebSocket, {
     construct: function (target, args) {
+      var u = new URL(args[0], location.href);
+      if (u.pathname.slice(-3) === "/ws") { u.search = location.search; args[0] = u.href; }
       var s = Reflect.construct(target, args);
       sock = s;
       s.addEventListener("close", function (e) {
@@ -49,9 +53,11 @@
       return s;
     }
   });
+  // Lang op de achtergrond: op een telefoon kan de verbinding dan open lijken maar dood zijn.
+  // Een desktopbrowser merkt dat zelf; daar zou herladen bij elke tabwissel alleen storen.
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (!sock || sock.readyState !== WebSocket.OPEN || Date.now() - hiddenAt > 300000) reconnect();
+    if (!sock || sock.readyState !== WebSocket.OPEN || (touch && Date.now() - hiddenAt > 300000)) reconnect();
   });
 
   var session = null;
