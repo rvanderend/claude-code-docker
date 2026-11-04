@@ -166,8 +166,13 @@
       var m = line && /^\s*(\d+)  \S/.exec(line.translateToString(true));
       if (!m) return;
       e.preventDefault();
-      term.selectLines(buf.viewportY + row, buf.viewportY + row);
-      setTimeout(function () { term.clearSelection(); }, 200);
+      // Laat de regel kort oplichten met een eigen balk, niet met een selectie: ttyd kopieert elke
+      // selectie naar het klembord, en dan plak je later de menuregel.
+      var h = rect.height / term.rows, flash = document.createElement("div");
+      flash.style.cssText = "position:fixed;pointer-events:none;z-index:5;background:rgba(217,119,87,.35);" +
+        "left:" + rect.left + "px;top:" + (rect.top + row * h) + "px;width:" + rect.width + "px;height:" + h + "px";
+      document.body.appendChild(flash);
+      setTimeout(function () { flash.remove(); }, 200);
       term.input(m[1] + "\r", true);
     }, { capture: true, passive: false });
   }

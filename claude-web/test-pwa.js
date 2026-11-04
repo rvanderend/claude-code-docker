@@ -252,7 +252,13 @@ const show = (s) => JSON.stringify(s);
 
   await page.screenshot({ path: path.join(OUT, "menu.png") });
 
-  await test("menu: tik op ⏻ Sluiten stuurt het nummer, verbinding sluit zonder herladen", async () => {
+  await test("menu: tik op ⏻ Sluiten stuurt het nummer (zonder klembord), verbinding sluit zonder herladen", async () => {
+    // ttyd kopieert elke selectie naar het klembord; het oplichten van de regel mag dus geen selectie zijn
+    await page.evaluate(() => {
+      window.__copies = 0;
+      const ec = document.execCommand.bind(document);
+      document.execCommand = (c, ...a) => { if (c === "copy") window.__copies++; return ec(c, ...a); };
+    });
     const lines = await screenText();
     const row = lines.findIndex((l) => /^\s*\d+  ⏻ Sluiten/.test(l));
     const nr = lines[row].trim().split(" ")[0];
@@ -268,6 +274,8 @@ const show = (s) => JSON.stringify(s);
     check(code === 1000, `sluitcode ${code}`);
     await page.waitForTimeout(1500);
     check(!reloaded, "pagina herlaadde toch");
+    const copies = await page.evaluate(() => window.__copies);
+    check(copies === 0, `menuregel ${copies}× naar het klembord gekopieerd`);
   });
 
   await test("geen JavaScript-fouten", async () => {
