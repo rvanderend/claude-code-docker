@@ -18,31 +18,53 @@ session_name() {
 has_session()  { code tmux has-session -t "=$1" 2>/dev/null; }
 running_list() { code tmux list-sessions -F '#{session_name}' 2>/dev/null; }
 
-# De venstertitel vertelt de webapp (pwa.html) welke sessie open is. Na het opnieuw verbinden
-# start die het menu met die sessie als argument (?arg=<sessie>) en koppelt het direct weer aan.
+# Koppel aan sessie $1, optioneel met venster $2 (@<id>) vooraan. Elk tabblad krijgt een eigen
+# sessie in de groep van het project ("<sessie>+<pid>"): die deelt de vensters, maar heeft een eigen
+# actief venster. Zo staan in twee tabbladen twee gesprekken van hetzelfde project open, zonder dat
+# wisselen in het ene tabblad ook het andere omzet. Bij loskoppelen verdwijnt die sessie weer.
+# tmux zet de venstertitel op "tmux:<sessie>.<venster>". Zo weet de webapp (pwa.html) welk gesprek
+# open is; na het opnieuw verbinden start die het menu daarmee (?arg=) en koppelt het direct aan.
 attach() {
-  printf '\033]0;tmux:%s\007' "$1"
-  code_it tmux -u attach-session -t "=$1" \
-    || { echo "Sessie '$1' is al gestopt."; sleep 2; }
+  local s="$1" w="${2:-}" sel=()
+  VIEW="$1+$$"
+  [ -n "$w" ] && sel=(\; select-window -t ":$w")
+  printf '\033]0;tmux:%s\007' "$s${w:+.${w#@}}"
+  code tmux kill-session -t "=$VIEW" 2>/dev/null
+  code_it tmux -u new-session -t "=$s" -s "$VIEW" \
+      \; set-option destroy-unattached on \
+      \; set-option set-titles on \
+      \; set-option set-titles-string "tmux:$s.#{s/@//:window_id}" \
+      \; set-option status-left "[$s] " \
+      \; set-option status-right "$s | %H:%M" \
+      "${sel[@]}" \
+    || { echo "Sessie '$s' is al gestopt."; sleep 2; }
+  VIEW=""
   printf '\033]0;menu\007'
 }
+
+# Tabblad dicht of verbinding weg: ttyd stuurt het menu SIGHUP. De tmux-client in claude-code stopt
+# dan niet vanzelf (docker exec laat hem doorlopen), dus ruim de sessie van dit tabblad zelf op.
+VIEW=""
+cleanup() { [ -n "$VIEW" ] && code tmux kill-session -t "=$VIEW" 2>/dev/null; VIEW=""; }
+trap cleanup EXIT
+trap 'exit 0' HUP TERM
 
 # Start claude (met extra argumenten) in een nieuw venster van de projectsessie en koppel aan
 launch() {
-  local dir="$1" args="${2:-}" s
+  local dir="$1" args="${2:-}" s w=""
   s="$(session_name "$dir")"
   if has_session "$s"; then
-    code tmux new-window -t "=$s:" -c "$dir" bash -lc "claude $args"
+    # -d: andere tabbladen blijven bij hun eigen gesprek
+    w=$(code tmux new-window -d -P -F '#{window_id}' -t "=$s:" -c "$dir" bash -lc "claude $args")
   else
     code tmux new-session -d -s "$s" -c "$dir" bash -lc "claude $args"
   fi
-  attach "$s"
+  attach "$s" "$w"
 }
 
 open_shell() {
-  printf '\033]0;tmux:main\007'
-  code_it tmux -u new-session -A -s main -c "$1"
-  printf '\033]0;menu\007'
+  has_session main || code tmux new-session -d -s main -c "$1"
+  attach main
 }
 
 # Smal scherm (telefoon): genummerde lijst in plaats van fzf, want op een telefoon-
@@ -122,9 +144,14 @@ action_menu() {
   esac
 }
 
-# Meegegeven sessie (via de URL, ttyd -a): direct aankoppelen als die nog draait
-if [[ "${1:-}" =~ ^[A-Za-z0-9_-]+$ ]] && has_session "$1"; then
-  attach "$1"
+# Meegegeven sessie (via de URL, ttyd -a, "<sessie>" of "<sessie>.<venster>"): direct aankoppelen
+# als die nog draait, en aan hetzelfde venster als dat er nog is
+if [[ "${1:-}" =~ ^([A-Za-z0-9_-]+)(\.([0-9]+))?$ ]]; then
+  s="${BASH_REMATCH[1]}" w="${BASH_REMATCH[3]:+@${BASH_REMATCH[3]}}"
+  if has_session "$s"; then
+    [ -n "$w" ] && ! code tmux list-windows -t "=$s" -F '#{window_id}' | grep -qx "$w" && w=""
+    attach "$s" "$w"
+  fi
 fi
 
 while true; do

@@ -27,9 +27,9 @@
 
   // --- Opnieuw verbinden ---------------------------------------------------------------
   // Elke verbinding start bij ttyd een nieuw menu. iOS verbreekt de verbinding zodra de app
-  // op de achtergrond gaat. Daarom houdt de pagina de geopende tmux-sessie bij in de URL
-  // (?arg=<sessie>, het menu meldt die via de venstertitel). Na het verbreken herlaadt de
-  // pagina en koppelt het menu direct weer aan die sessie.
+  // op de achtergrond gaat. Daarom houdt de pagina de geopende tmux-sessie en het venster
+  // (gesprek) bij in de URL (?arg=<sessie>.<venster>, tmux meldt die via de venstertitel). Na
+  // het verbreken herlaadt de pagina en koppelt het menu direct weer aan dat gesprek.
   var sock = null, hiddenAt = 0;
   function reconnect() {
     var last = 0;

@@ -63,6 +63,8 @@ Na het kiezen van een project:
 - **Er draait nog niets**: *Verdergaan (laatste gesprek)*, *Nieuwe sessie* of *Kies een eerder gesprek*.
 - **Er draait al iets (🟢)**: *Open lopende sessie*. Of start een extra gesprek of een eerder gesprek in een nieuw venster van dezelfde sessie.
 
+Elk browsertabblad heeft zijn eigen actieve venster. Zo kun je twee gesprekken van hetzelfde project naast elkaar open hebben: wisselen in het ene tabblad verandert het andere niet. (Achter de schermen krijgt elk tabblad een eigen tmux-sessie in de groep van het project, `<project>+<nummer>`, die bij loskoppelen weer verdwijnt, ook als je het tabblad sluit.)
+
 In een sessie:
 
 | Toets | Actie |
@@ -98,7 +100,7 @@ Op een touchscreen staat onderin een toetsenbalk met de toetsen die een telefoon
 
 Open de site in Safari, tik op **Deel** → **Zet op beginscherm**. Daarna start hij schermvullend als app "Claude", met een eigen icoon.
 
-- Zet je de app even weg, dan verbreekt iOS de verbinding. Kom je terug, dan verbindt de pagina opnieuw en koppelt hij direct weer aan de sessie die open stond. De pagina houdt die sessie bij in de URL (`?arg=<sessie>`); daarvoor zet de `ttyd`-wrapper in het image `-a` aan.
+- Zet je de app even weg, dan verbreekt iOS de verbinding. Kom je terug, dan verbindt de pagina opnieuw en koppelt hij direct weer aan de sessie die open stond. De pagina houdt die sessie en het venster bij in de URL (`?arg=<sessie>.<venster>`); daarvoor zet de `ttyd`-wrapper in het image `-a` aan.
 - De app op het beginscherm deelt geen cookies met Safari. Log er dus één keer apart in, bij een login via Authelia met "onthoud mij".
 - Plakken (`📋`) werkt alleen via HTTPS, dus achter een [reverse proxy](#bereikbaar-maken).
 
