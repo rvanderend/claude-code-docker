@@ -65,6 +65,16 @@ Na het kiezen van een project:
 
 Elk browsertabblad heeft zijn eigen actieve venster. Zo kun je twee gesprekken van hetzelfde project naast elkaar open hebben: wisselen in het ene tabblad verandert het andere niet. (Achter de schermen krijgt elk tabblad een eigen tmux-sessie in de groep van het project, `<project>+<nummer>`, die bij loskoppelen weer verdwijnt, ook als je het tabblad sluit.)
 
+### Tabbalk
+
+Bovenaan de pagina staat een balk met alle open gesprekken, van alle projecten:
+
+- **🏠** gaat terug naar het projectmenu (in een gesprek: loskoppelen, Claude draait door). In het menu licht hij op.
+- **Een tab per gesprek**: bovenaan het project, eronder de naam die Claude het gesprek gaf. Tik of klik om erheen te gaan; Ctrl-klik of middelklik opent het in een nieuw tabblad. Passen ze niet, swipe dan opzij (op de laptop: muiswiel).
+- **×** stopt een gesprek. Dat gaat in twee stappen: × wordt *Sluiten?*, klik nog een keer binnen 3 seconden. Het gesprek is daarna nog te hervatten met *Kies een eerder gesprek*.
+
+De lijst komt via een tweede, onzichtbare verbinding met ttyd, waarop het menu in lijstmodus draait (`?arg=__lijst`). Die ververst elke 2 seconden en sluit als het tabblad op de achtergrond staat.
+
 In een sessie:
 
 | Toets | Actie |
@@ -104,7 +114,7 @@ Open de site in Safari, tik op **Deel** → **Zet op beginscherm**. Daarna start
 - De app op het beginscherm deelt geen cookies met Safari. Log er dus één keer apart in, bij een login via Authelia met "onthoud mij".
 - Plakken (`📋`) werkt alleen via HTTPS, dus achter een [reverse proxy](#bereikbaar-maken).
 
-Testen zonder telefoon kan vanuit `claude-code`, als dat met [Playwright](#browsers-voor-claude-playwright) is gebouwd en claude-web kan bereiken. `claude-web/test-pwa.js` opent de webapp in WebKit als iPhone en controleert de toetsenbalk, tikken in het menu, vegen in tmux, de sessie in de URL en opnieuw verbinden:
+Testen zonder telefoon kan vanuit `claude-code`, als dat met [Playwright](#browsers-voor-claude-playwright) is gebouwd en claude-web kan bereiken. `claude-web/test-pwa.js` opent de webapp in WebKit als iPhone en controleert de tabbalk, de toetsenbalk, tikken in het menu, vegen in tmux, de sessie in de URL en opnieuw verbinden:
 
 ```bash
 node claude-web/test-pwa.js                      # standaard http://claude-web:7681/, iPhone 15

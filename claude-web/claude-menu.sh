@@ -34,8 +34,8 @@ attach() {
       \; set-option destroy-unattached on \
       \; set-option set-titles on \
       \; set-option set-titles-string "tmux:$s.#{s/@//:window_id}" \
-      \; set-option status-left "[$s] " \
-      \; set-option status-right "$s | %H:%M" \
+      \; set-option status-left "" \
+      \; set-option status-right "%H:%M" \
       "${sel[@]}" \
     || { echo "Sessie '$s' is al gestopt."; sleep 2; }
   VIEW=""
@@ -44,8 +44,12 @@ attach() {
 
 # Tabblad dicht of verbinding weg: ttyd stuurt het menu SIGHUP. De tmux-client in claude-code stopt
 # dan niet vanzelf (docker exec laat hem doorlopen), dus ruim de sessie van dit tabblad zelf op.
-VIEW=""
-cleanup() { [ -n "$VIEW" ] && code tmux kill-session -t "=$VIEW" 2>/dev/null; VIEW=""; }
+VIEW="" POLLER=""
+cleanup() {
+  [ -n "$POLLER" ] && kill "$POLLER" 2>/dev/null
+  [ -n "$VIEW" ] && code tmux kill-session -t "=$VIEW" 2>/dev/null
+  VIEW=""
+}
 trap cleanup EXIT
 trap 'exit 0' HUP TERM
 
@@ -143,6 +147,32 @@ action_menu() {
     *) : ;;
   esac
 }
+
+# Lijstmodus voor de tabbalk van de webapp (pwa.html opent een tweede verbinding met ?arg=__lijst).
+# Stuurt de open gesprekken als regels "<sessie>\t<venster>\t<project>\t<titel>", afgesloten met
+# ".", en opnieuw zodra er iets verandert. De sessies per tabblad (<sessie>+<pid>) tellen niet
+# mee: die tonen dezelfde vensters. Leest opdrachten van de pagina: "sluit <sessie> <venster>".
+lijst_modus() {
+  stty -echo 2>/dev/null
+  (
+    prev="-"
+    while :; do
+      cur=$(code tmux list-windows -a \
+              -F "#{session_name}"$'\t'"#{window_id}"$'\t'"#{b:session_path}"$'\t'"#{pane_title}" 2>/dev/null \
+            | awk -F'\t' '$1 !~ /\+/')
+      [ "$cur" != "$prev" ] && printf '%s\n.\n' "$cur"
+      prev="$cur"
+      sleep 2
+    done
+  ) &
+  POLLER=$!
+  # Op de voorgrond: een achtergrondproces krijgt van bash /dev/null als invoer
+  while read -r cmd s w; do
+    [ "$cmd" = sluit ] && [[ "$s" =~ ^[A-Za-z0-9_-]+$ && "$w" =~ ^@[0-9]+$ ]] \
+      && code tmux kill-window -t "=$s:$w" 2>/dev/null
+  done
+}
+[ "${1:-}" = "__lijst" ] && { lijst_modus; exit 0; }
 
 # Meegegeven sessie (via de URL, ttyd -a, "<sessie>" of "<sessie>.<venster>"): direct aankoppelen
 # als die nog draait, en aan hetzelfde venster als dat er nog is

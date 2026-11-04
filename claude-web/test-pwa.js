@@ -46,7 +46,8 @@ const show = (s) => JSON.stringify(s);
   await ctx.addInitScript(() => {
     const WS = window.WebSocket;
     window.__ws = [];
-    window.WebSocket = function (...a) { const s = new WS(...a); window.__ws.push(s); return s; };
+    // De lijstverbinding van de tabbalk (?arg=__lijst) telt niet mee: het gaat om de terminal
+    window.WebSocket = function (...a) { const s = new WS(...a); if (!/arg=__lijst/.test(a[0])) window.__ws.push(s); return s; };
     window.WebSocket.prototype = WS.prototype;
     Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
     if (!navigator.clipboard)
@@ -124,6 +125,21 @@ const show = (s) => JSON.stringify(s);
     check(m.n === 12, `${m.n} knoppen`);
     check(Math.abs(m.bar[1] - m.h) < 1, `balk eindigt op ${m.bar[1]}, scherm is ${m.h} hoog`);
     check(m.tc <= m.bar[0] + 1, "terminal loopt onder de balk door");
+  });
+
+  await test("tabbalk: bovenaan, terminal eronder, lijst geladen, 🏠 aan in het menu", async () => {
+    await page.waitForFunction(() => document.querySelector("#tabbar .tab, #tabbar .empty"), null, { timeout: 8000 });
+    const m = await page.evaluate(() => {
+      const bar = document.getElementById("tabbar").getBoundingClientRect();
+      const tc = document.getElementById("terminal-container").getBoundingClientRect();
+      return { top: bar.top, bottom: bar.bottom, tc: tc.top, home: document.querySelector("#tabbar .home").classList.contains("on"),
+        tabs: document.querySelectorAll("#tabbar .tab").length, overflow: getComputedStyle(document.querySelector("#tabbar .tabs")).overflowX };
+    });
+    check(m.top === 0, `balk begint op ${m.top}`);
+    check(Math.abs(m.tc - m.bottom) < 1, `terminal begint op ${m.tc}, balk eindigt op ${m.bottom}`);
+    check(m.home, "🏠 licht niet op in het menu");
+    check(m.overflow === "auto", "tabs zijn niet te swipen");
+    check(await page.locator("#tabbar .tab.on").count() === 0, "een tab is actief terwijl het menu open is");
   });
 
   await test("toetsenbalk: knoppen sturen de juiste toetsen", async () => {

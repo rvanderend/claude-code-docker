@@ -18,7 +18,64 @@
   }
   .touch #keybar button.on { background: #d97757; }
   .touch body { overflow: hidden; }
-  .touch #terminal-container { position: fixed; left: 0; right: 0; top: 0; }
+  #terminal-container { position: fixed; left: 0; right: 0; top: 46px; height: calc(100% - 46px); }
+
+  /* Tabbalk: knop naar het projectmenu en een tab per open gesprek */
+  #tabbar {
+    position: fixed; left: 0; right: 0; top: 0; z-index: 10; height: 46px; box-sizing: border-box;
+    display: flex; align-items: center; gap: 8px; padding: 0 8px;
+    background: #1c1c1e; border-bottom: 1px solid #333; color: #e8e8ea;
+    font: 12px/1.2 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  #tabbar .home {
+    flex: none; width: 34px; height: 34px; padding: 0; border-radius: 10px; cursor: pointer;
+    border: 1px solid #3a3a3f; background: #26262a; color: #b8b8be; display: grid; place-items: center;
+    transition: background .15s, color .15s;
+  }
+  #tabbar .home:hover { background: #303035; color: #fff; }
+  #tabbar .home.on { background: #d97757; border-color: #d97757; color: #fff; }
+  #tabbar .home svg { width: 18px; height: 18px; }
+  #tabbar .tabs {
+    flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 4px;
+    overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x;
+  }
+  #tabbar .tabs::-webkit-scrollbar { display: none; }
+  #tabbar .tabs.more-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
+  #tabbar .tabs.more-r { -webkit-mask-image: linear-gradient(to left, transparent, #000 24px); mask-image: linear-gradient(to left, transparent, #000 24px); }
+  #tabbar .tabs.more-l.more-r {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  }
+  #tabbar .tab {
+    flex: none; position: relative; display: flex; align-items: center; gap: 6px; max-width: 220px;
+    padding: 4px 4px 4px 11px; border-radius: 9px; color: #a0a0a8; text-decoration: none;
+    transition: background .15s, color .15s, opacity .15s;
+  }
+  #tabbar .tab.group { margin-left: 8px; }
+  .touch #tabbar .tab { max-width: 160px; }
+  #tabbar .tab:hover { background: #26262a; color: #e8e8ea; }
+  #tabbar .tab.on { background: #323238; color: #f4f4f6; box-shadow: inset 0 0 0 1px #3e3e45, 0 1px 3px rgba(0, 0, 0, .35); }
+  #tabbar .tab.on::before {
+    content: ""; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: #d97757;
+  }
+  #tabbar .txt { min-width: 0; display: flex; flex-direction: column; }
+  #tabbar .txt b, #tabbar .txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #tabbar .txt b { font-size: 10.5px; font-weight: 600; letter-spacing: .02em; color: #808088; }
+  #tabbar .tab.on .txt b { color: #e0896b; }
+  #tabbar .txt span { font-size: 12.5px; font-weight: 500; }
+  #tabbar .x {
+    flex: none; min-width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; cursor: pointer;
+    background: transparent; color: #707078; display: grid; place-items: center; font: 600 11px/1 inherit;
+  }
+  #tabbar .x:hover { background: #3c3c42; color: #fff; }
+  #tabbar .x svg { width: 10px; height: 10px; }
+  #tabbar .x i { display: none; font-style: normal; }
+  #tabbar .confirm .x { background: #c2413b; color: #fff; padding: 0 7px; }
+  #tabbar .confirm .x svg { display: none; }
+  #tabbar .confirm .x i { display: inline; }
+  #tabbar .closing { opacity: .35; pointer-events: none; }
+  #tabbar .empty { color: #707078; padding: 0 4px; white-space: nowrap; }
 </style>
 <script>
 (function () {
@@ -30,7 +87,7 @@
   // op de achtergrond gaat. Daarom houdt de pagina de geopende tmux-sessie en het venster
   // (gesprek) bij in de URL (?arg=<sessie>.<venster>, tmux meldt die via de venstertitel). Na
   // het verbreken herlaadt de pagina en koppelt het menu direct weer aan dat gesprek.
-  var sock = null, hiddenAt = 0;
+  var sock = null, hiddenAt = 0, RealWebSocket = window.WebSocket;
   function reconnect() {
     var last = 0;
     try { last = +sessionStorage.getItem("claudeReload") || 0; } catch (e) {}
@@ -72,7 +129,200 @@
       url.searchParams.delete("arg");
       if (session) url.searchParams.set("arg", session);
       history.replaceState(null, "", url);
+      renderTabs();
     });
+  });
+
+  // --- Tabbalk -------------------------------------------------------------------------
+  // Bovenaan: een vaste knop naar het projectmenu en een tab per open gesprek (elk tmux-venster,
+  // van alle projecten). De lijst komt via een tweede, onzichtbare verbinding met ttyd: daarop
+  // draait het menu in lijstmodus (?arg=__lijst) en stuurt het de vensters zodra er iets
+  // verandert. Over die verbinding gaat ook het sluiten van een gesprek.
+  var ICON_HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>';
+  var ICON_X = '<svg viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8"/></svg>';
+  var tabbar = null, tabList = null, homeBtn = null, wins = [], chan = null, opening = false, chanTimer = 0;
+  var confirming = null, confirmTimer = 0, shownActive = null;
+
+  // [sessie, "@venster"] van dit tabblad; [null, null] in het menu
+  function current() {
+    var m = session && /^([^.]+)(?:\.(\d+))?$/.exec(session);
+    return m ? [m[1], m[2] ? "@" + m[2] : null] : [null, null];
+  }
+
+  function openChannel() {
+    if (chan || opening || document.hidden) return;
+    opening = true;
+    var base = location.pathname.replace(/\/+$/, "");
+    fetch(base + "/token").then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (j) {
+      opening = false;
+      if (chan || document.hidden) return;
+      var c = chan = new RealWebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + base + "/ws?arg=__lijst", ["tty"]);
+      var dec = new TextDecoder(), buf = "", lines = [];
+      c.binaryType = "arraybuffer";
+      c.onopen = function () {
+        c.send(new TextEncoder().encode(JSON.stringify({ AuthToken: j.token || "", columns: 200, rows: 5 })));
+      };
+      c.onmessage = function (e) {
+        var d = new Uint8Array(e.data);
+        if (d[0] !== 48) return; // alleen uitvoer ("0"), geen titel of voorkeuren
+        buf += dec.decode(d.subarray(1), { stream: true });
+        var parts = buf.split(/\r?\n/);
+        buf = parts.pop();
+        parts.forEach(function (l) {
+          if (l === ".") { setWins(lines); lines = []; } else if (l) lines.push(l);
+        });
+      };
+      c.onclose = function () {
+        if (chan !== c) return;
+        chan = null;
+        clearTimeout(chanTimer);
+        chanTimer = setTimeout(openChannel, 3000);
+      };
+    });
+  }
+  function closeChannel() {
+    var c = chan;
+    chan = null;
+    if (c) c.close();
+  }
+  function command(line) {
+    if (chan && chan.readyState === WebSocket.OPEN) chan.send(new TextEncoder().encode("0" + line + "\n"));
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) closeChannel(); else openChannel();
+  });
+
+  function setWins(lines) {
+    wins = lines.map(function (l) {
+      var f = l.split("\t");
+      return {
+        s: f[0], w: f[1],
+        project: f[0] === "main" ? "Shell" : f[2] || f[0],
+        // Claude zet "✳ <onderwerp>" als titel
+        title: (f[3] || "").replace(/^[✳⠀-⣿·✢✶✻✽]\s*/, "") || "—"
+      };
+    });
+    renderTabs();
+  }
+
+  // Naar een ander gesprek of terug naar het menu: de pagina opnieuw laden met (of zonder) ?arg=.
+  // Het menu koppelt dan direct aan.
+  function go(arg) {
+    var url = new URL(location.href);
+    url.searchParams.delete("arg");
+    if (arg) url.searchParams.set("arg", arg);
+    sock = null; // geen "verbinding weg, opnieuw laden" bij het vertrekken
+    location.href = url.href;
+  }
+
+  function openTab(e, w) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; // nieuw tabblad: de link zelf
+    e.preventDefault();
+    var cur = current();
+    if (w.s !== cur[0]) return go(w.s + "." + w.w.slice(1));
+    // Zelfde project: wissel van venster via de opdrachtregel van tmux (Ctrl-b :). In delen met een
+    // korte pauze: wat tegelijk binnenkomt, ziet tmux als plakken, en dan werkt Enter niet.
+    if (w.w !== cur[1]) {
+      ["\x02:", "select-window -t " + w.w, "\r"].forEach(function (k, i) {
+        setTimeout(function () { window.term.input(k, true); }, i * 60);
+      });
+    }
+    if (!touch) window.term.focus();
+  }
+
+  // Sluiten in twee stappen: × wordt "Sluiten?", nog een tik stopt het gesprek (tmux-venster weg).
+  // Het gesprek zelf blijft bewaard en is later te hervatten.
+  function closeTab(e, w) {
+    e.preventDefault();
+    e.stopPropagation();
+    var key = w.s + w.w;
+    clearTimeout(confirmTimer);
+    if (confirming !== key) {
+      confirming = key;
+      confirmTimer = setTimeout(function () { confirming = null; renderTabs(); }, 3000);
+    } else {
+      confirming = null;
+      command("sluit " + w.s + " " + w.w);
+      e.currentTarget.closest(".tab").classList.add("closing");
+      return;
+    }
+    renderTabs();
+  }
+
+  function renderTabs() {
+    if (!tabList) return;
+    var cur = current(), active = null;
+    homeBtn.classList.toggle("on", !cur[0]);
+    tabList.textContent = "";
+    wins.forEach(function (w, i) {
+      var a = document.createElement("a"), txt = document.createElement("span");
+      var p = document.createElement("b"), t = document.createElement("span"), x = document.createElement("button");
+      a.className = "tab";
+      a.href = "?arg=" + encodeURIComponent(w.s + "." + w.w.slice(1));
+      a.title = w.project + " · " + w.title;
+      txt.className = "txt";
+      p.textContent = w.project;
+      t.textContent = w.title;
+      txt.append(p, t);
+      x.type = "button";
+      x.className = "x";
+      x.title = "Gesprek stoppen";
+      x.innerHTML = ICON_X + "<i>Sluiten?</i>";
+      a.append(txt, x);
+      if (w.s === cur[0] && w.w === cur[1]) { a.classList.add("on"); active = a; }
+      if (confirming === w.s + w.w) a.classList.add("confirm");
+      if (i > 0 && wins[i - 1].s !== w.s) a.classList.add("group"); // wat ruimte tussen projecten
+      a.addEventListener("click", function (e) { openTab(e, w); });
+      x.addEventListener("click", function (e) { closeTab(e, w); });
+      tabList.appendChild(a);
+    });
+    if (!wins.length) {
+      var em = document.createElement("span");
+      em.className = "empty";
+      em.textContent = "Geen open gesprekken";
+      tabList.appendChild(em);
+    }
+    // Alleen meeschuiven als het actieve gesprek verandert, niet tijdens het swipen
+    var key = cur[0] + cur[1];
+    if (active && shownActive !== key) active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    shownActive = active ? key : null;
+    fades();
+  }
+  // Vervagen aan de rand waar nog tabs buiten beeld staan
+  function fades() {
+    var l = tabList.scrollLeft;
+    tabList.classList.toggle("more-l", l > 2);
+    tabList.classList.toggle("more-r", l + tabList.clientWidth < tabList.scrollWidth - 2);
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    tabbar = document.createElement("div");
+    tabbar.id = "tabbar";
+    homeBtn = document.createElement("button");
+    homeBtn.type = "button";
+    homeBtn.className = "home";
+    homeBtn.title = "Projectmenu";
+    homeBtn.innerHTML = ICON_HOME;
+    tabList = document.createElement("nav");
+    tabList.className = "tabs";
+    tabbar.append(homeBtn, tabList);
+    document.body.appendChild(tabbar);
+
+    // In een sessie: loskoppelen (Ctrl-b d, Claude draait door). In het menu: opnieuw beginnen.
+    homeBtn.addEventListener("click", function () {
+      if (session) window.term.input("\x02d", true); else go(null);
+      if (!touch) window.term.focus();
+    });
+    // Muiswiel omhoog/omlaag schuift de tabs opzij
+    tabList.addEventListener("wheel", function (e) {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      tabList.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }, { passive: false });
+    tabList.addEventListener("scroll", fades, { passive: true });
+    addEventListener("resize", fades);
+    renderTabs();
+    openChannel();
   });
 
   if (!touch) return;
@@ -180,8 +430,9 @@
   function layout(term, bar) {
     var vv = window.visualViewport;
     var top = vv ? vv.offsetTop : 0, h = vv ? vv.height : innerHeight;
-    var tc = document.getElementById("terminal-container");
-    if (tc) { tc.style.top = top + "px"; tc.style.height = (h - bar.offsetHeight) + "px"; }
+    var tc = document.getElementById("terminal-container"), th = tabbar ? tabbar.offsetHeight : 0;
+    if (tc) { tc.style.top = (top + th) + "px"; tc.style.height = (h - th - bar.offsetHeight) + "px"; }
+    if (tabbar) tabbar.style.top = top + "px";
     bar.style.top = (top + h - bar.offsetHeight) + "px";
     if (term.fit) term.fit();
   }
