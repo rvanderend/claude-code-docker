@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     curl \
     ca-certificates \
+    openssh-client \
     # Hulpprogramma's waar Claude vaak naar grijpt
     jq \
     unzip \
@@ -59,7 +60,10 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
  && apt-get install -y --no-install-recommends gh \
  && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g @anthropic-ai/claude-code
+# Claude Code zelf staat niet in het image: de native installatie staat in de home-map
+# (~/.local, zie README "Installatie") en werkt zichzelf bij. ~/.local/bin vooraan in PATH,
+# zodat ook 'docker exec' en scripts die versie vinden.
+ENV PATH=/home/node/.local/bin:$PATH
 
 # Optioneel: Playwright met Chromium en WebKit (Safari-engine) plus de Playwright MCP-server,
 # zodat Claude in elk project websites kan openen, testen en screenshotten (ook als iPhone).

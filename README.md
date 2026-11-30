@@ -44,7 +44,14 @@ getent group docker | cut -d: -f3       # DOCKER_GID
 
 Open daarna **http://localhost:7681** en log in met `WEB_USER` en `WEB_PASSWORD`. Draait de server ergens anders, lees dan eerst [Bereikbaar maken](#bereikbaar-maken).
 
-De eerste keer: kies **🐚 Shell**, start `claude` en log in bij Anthropic. Daarna werkt het menu voor alle projecten.
+De eerste keer: kies **🐚 Shell**, installeer Claude Code in de home-map en log in bij Anthropic:
+
+```bash
+curl -fsSL https://claude.ai/install.sh | bash
+claude
+```
+
+Daarna werkt het menu voor alle projecten.
 
 ## Het menu
 
@@ -170,12 +177,16 @@ Met **Remote Control** (`/remote-control` in Claude) volg en stuur je een lopend
 
 ## Updaten
 
-Claude Code is via npm in het image geïnstalleerd. Een nieuwe versie krijg je door opnieuw te bouwen:
+Claude Code staat niet in het image maar in de home-map (`~/.local/share/claude`, native installatie). Het werkt zichzelf op de achtergrond bij; een lopend gesprek krijgt de nieuwe versie bij de volgende start. Met de hand: `claude update`. Zet dus geen `DISABLE_AUTOUPDATER` in de compose.
+
+Het image zelf (hulpprogramma's, Playwright) vernieuw je door opnieuw te bouwen:
 
 ```bash
 docker compose build --pull --no-cache claude-code
 docker compose up -d
 ```
+
+Een herstart van `claude-code` stopt alle lopende Claude-sessies in de container.
 
 ## Docker-socket voor claude-code (optioneel)
 
