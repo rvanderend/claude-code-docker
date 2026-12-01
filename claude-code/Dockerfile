@@ -24,10 +24,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     less \
     nano \
     poppler-utils \
+    binutils \
+    sqlite3 \
+    xz-utils \
+    rsync \
+    wget \
+    bc \
+    tree \
+    shellcheck \
+    # adb, voor Android-apparaten zoals tv's
+    adb \
     # Python, voor de document-skills (pdf, docx, xlsx, pptx)
     python3 \
     python3-pip \
     python3-venv \
+    # Omzetten van documenten (docx/xlsx/pptx naar pdf, formules doorrekenen) voor de document-skills.
+    # De -nogui-varianten zijn zonder grafische schil; Liberation-fonts hebben de maten van Arial/Times.
+    pandoc \
+    libreoffice-writer-nogui \
+    libreoffice-calc-nogui \
+    libreoffice-impress-nogui \
+    fonts-liberation \
     $EXTRA_PACKAGES \
     && rm -rf /var/lib/apt/lists/*
 
@@ -39,6 +56,20 @@ RUN curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-29.
  && cp /tmp/docker/docker /usr/local/bin/docker && chmod +x /usr/local/bin/docker \
  && rm -rf /tmp/docker /tmp/docker.tgz
 
+# Compose- en Buildx-plugin, zodat 'docker compose' en BuildKit-builds (bv. COPY --chmod) werken;
+# de statische client hierboven heeft ze niet
+RUN mkdir -p /usr/local/lib/docker/cli-plugins \
+ && curl -fsSL https://github.com/docker/compose/releases/download/v5.8.0/docker-compose-linux-x86_64 \
+      -o /usr/local/lib/docker/cli-plugins/docker-compose \
+ && curl -fsSL https://github.com/docker/buildx/releases/download/v0.39.0/buildx-v0.39.0.linux-amd64 \
+      -o /usr/local/lib/docker/cli-plugins/docker-buildx \
+ && chmod +x /usr/local/lib/docker/cli-plugins/docker-compose /usr/local/lib/docker/cli-plugins/docker-buildx
+
+# yq (mikefarah) voor YAML, zoals jq voor JSON. Debians 'yq' is een ander programma.
+RUN curl -fsSL https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64 \
+      -o /usr/local/bin/yq \
+ && chmod +x /usr/local/bin/yq
+
 # Python-bibliotheken voor de document-skills. Systeembreed, zodat ze ook werken met
 # de gemounte home-map; --break-system-packages mag hier, het is een wegwerp-image.
 RUN pip3 install --no-cache-dir --break-system-packages \
@@ -48,7 +79,12 @@ RUN pip3 install --no-cache-dir --break-system-packages \
     pypdf \
     pdfplumber \
     reportlab \
-    pillow
+    pillow \
+    pandas \
+    requests \
+    pyyaml \
+    # uv: snel een venv per project (uv venv, uv pip install, uv run)
+    uv
 
 # GitHub CLI
 RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
