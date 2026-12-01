@@ -12,6 +12,11 @@ services:
     environment:
       - HOME=/home/node
       - TZ=${TZ:-Europe/Amsterdam}
+      # Remote Control: start en volg gesprekken vanaf claude.ai/code of de Claude-app (zie README)
+      - REMOTE_CONTROL=${REMOTE_CONTROL:-0}
+      - REMOTE_CONTROL_NAME=${REMOTE_CONTROL_NAME:-claude-code}
+      - REMOTE_CONTROL_DIR=${REMOTE_CONTROL_DIR:-/workspace}
+      - REMOTE_CONTROL_ARGS=${REMOTE_CONTROL_ARGS:-}
     volumes:
       - ${PROJECTS_DIR:?zet PROJECTS_DIR in .env}:/workspace
       - ${CLAUDE_HOME:?zet CLAUDE_HOME in .env}:/home/node

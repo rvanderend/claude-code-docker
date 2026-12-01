@@ -173,7 +173,23 @@ Elke interactieve shell gaat automatisch naar tmux-sessie `main`. Het projectmen
 
 Bij het vervangen van de container stoppen alle tmux-sessies. De gesprekken zelf staan in de home-map en blijven bewaard. Kies in het menu **Verdergaan** of **Kies een eerder gesprek**, of gebruik in een shell `claude --continue` / `claude --resume`.
 
-Met **Remote Control** (`/remote-control` in Claude) volg en stuur je een lopende sessie ook via claude.ai of de app.
+Met **Remote Control** (`/remote-control` in Claude) volg en stuur je een lopende sessie ook via claude.ai of de app. Met `REMOTE_CONTROL=1` start de container dat zelf, zie hieronder.
+
+## Remote Control bij het starten
+
+Zet in `.env`:
+
+```bash
+REMOTE_CONTROL=1
+```
+
+en start opnieuw (`docker compose up -d --build claude-code`). De container draait dan `claude remote-control` in tmux-sessie `rc`. In claude.ai/code en de Claude-app staat hij als **claude-code**; van daaruit start je nieuwe gesprekken in de container, ook als er geen browserterminal open is.
+
+- **Eerste keer**: Claude moet ingelogd zijn, en Remote Control vraagt soms om een bevestiging. Open dan de sessie `rc` (in de tabbalk, of `tmux attach -t rc`) en beantwoord de vraag.
+- **Stopt het** (geen netwerk, uitgelogd), dan start het na 30 seconden opnieuw. Wat er misging, zie je in sessie `rc`.
+- **Instellingen**: `REMOTE_CONTROL_NAME` (naam in de app), `REMOTE_CONTROL_DIR` (map voor nieuwe gesprekken, standaard `/workspace`; Claude kan van daaruit naar elk project) en `REMOTE_CONTROL_ARGS` voor extra opties, bv. `--permission-mode auto`. Alle opties: `claude remote-control --help`.
+
+Gesprekken die je zo vanaf de telefoon start, draaien in `rc` en horen bij `REMOTE_CONTROL_DIR`, niet bij een project in het menu. Voortzetten in de browserterminal gaat met `claude --resume` in die map (🐚 Shell).
 
 ## Updaten
 

@@ -90,6 +90,9 @@ RUN cat /etc/tmux-autoattach.sh >> /etc/bash.bashrc
 # UTF-8, anders vervangt tmux emoji en kaderlijnen door _
 ENV LANG=C.UTF-8
 
+# Start: houdt de container in leven en start zo nodig Remote Control (REMOTE_CONTROL=1)
+COPY --chmod=755 start.sh /usr/local/bin/start.sh
+
 WORKDIR /workspace
 
-CMD ["sleep", "infinity"]
+CMD ["/usr/local/bin/start.sh"]
