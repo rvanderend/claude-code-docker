@@ -1,0 +1,39 @@
+# Eén container, zonder Docker-socket: Claude Code, tmux én de browserterminal met projectmenu in
+# claude-code. Starten met: docker compose -f docker-compose.single.yml up -d --build
+# Zie README "Eén container, zonder Docker-socket".
+services:
+  claude-code:
+    build:
+      context: ./claude-code
+      # Met deze context komen ttyd, de webapp en het menu in het image
+      additional_contexts:
+        web: ./claude-web
+    image: claude-code
+    container_name: claude-code
+    restart: unless-stopped
+    init: true
+    stdin_open: true
+    tty: true
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      - HOME=/home/node
+      - TZ=${TZ:-Europe/Amsterdam}
+      # Browserterminal op poort 7681
+      - WEB=1
+      - WEB_USER=${WEB_USER:-}
+      - WEB_PASSWORD=${WEB_PASSWORD:-}
+      # 1 = zonder eigen login, alleen achter een reverse proxy die de login doet
+      - WEB_NO_LOGIN=${WEB_NO_LOGIN:-0}
+      # Extra opties voor ttyd, bv. -O (alleen websockets van dezelfde origin)
+      - WEB_ARGS=${WEB_ARGS:-}
+      - MENU_STYLE=${MENU_STYLE:-auto}
+      # Remote Control: start en volg gesprekken vanaf claude.ai/code of de Claude-app (zie README)
+      - REMOTE_CONTROL=${REMOTE_CONTROL:-0}
+      - REMOTE_CONTROL_NAME=${REMOTE_CONTROL_NAME:-claude-code}
+      - REMOTE_CONTROL_DIR=${REMOTE_CONTROL_DIR:-/workspace}
+      - REMOTE_CONTROL_ARGS=${REMOTE_CONTROL_ARGS:-}
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-7681}:7681"
+    volumes:
+      - ${PROJECTS_DIR:?zet PROJECTS_DIR in .env}:/workspace
+      - ${CLAUDE_HOME:?zet CLAUDE_HOME in .env}:/home/node
