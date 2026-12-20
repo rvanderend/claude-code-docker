@@ -1,3 +1,7 @@
+# Leeg. docker-compose.single.yml geeft hier de map claude-web als bouwcontext 'web' mee; dan komen
+# de browserterminal en het menu in dit image (zie README "Eén container, zonder Docker-socket").
+FROM scratch AS web
+
 FROM node:22-slim
 
 # Extra apt-pakketten voor je eigen werk, bv. in docker-compose:
@@ -125,6 +129,11 @@ RUN cat /etc/tmux-autoattach.sh >> /etc/bash.bashrc
 
 # UTF-8, anders vervangt tmux emoji en kaderlijnen door _
 ENV LANG=C.UTF-8
+
+# Alleen in één container (bouwcontext 'web', zie bovenaan): ttyd, de webapp en het projectmenu.
+# Zonder die context is /web leeg en gebeurt hier niets.
+RUN --mount=from=web,target=/web \
+    if [ -f /web/install-ttyd.sh ]; then sh /web/install-ttyd.sh /web; fi
 
 # Start: houdt de container in leven en start zo nodig Remote Control (REMOTE_CONTROL=1)
 COPY --chmod=755 start.sh /usr/local/bin/start.sh

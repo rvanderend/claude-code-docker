@@ -2,12 +2,18 @@
 # Projectmenu voor de browserterminal (ttyd). Draait in claude-web en start Claude in de
 # claude-code-container, altijd binnen tmux: één tmux-sessie per project, één venster per gesprek.
 # Browser dicht = alleen loskoppelen; Claude draait door en je koppelt later weer aan.
+# In één container (docker-compose.single.yml) is CLAUDE_CONTAINER leeg: dan draait alles hier zelf.
 set -uo pipefail
 WS="/workspace"
-CODE="${CLAUDE_CONTAINER:-claude-code}"
+CODE="${CLAUDE_CONTAINER-claude-code}"
 
-code()    { docker exec "$CODE" "$@"; }
-code_it() { docker exec -it "$CODE" "$@"; }
+if [ -n "$CODE" ]; then
+  code()    { docker exec "$CODE" "$@"; }
+  code_it() { docker exec -it "$CODE" "$@"; }
+else
+  code()    { "$@"; }
+  code_it() { "$@"; }
+fi
 
 # tmux-sessienaam voor een projectmap (tmux staat geen . en : toe)
 session_name() {

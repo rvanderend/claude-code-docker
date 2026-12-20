@@ -21,6 +21,8 @@ browser ──► claude-web (ttyd :7681, menu) ──docker exec──► claud
 
 Door die splitsing heeft alleen `claude-web` de Docker-socket nodig. Claude zelf heeft er geen toegang toe, tenzij je dat [bewust aanzet](#docker-socket-voor-claude-code-optioneel).
 
+Wil je helemaal geen Docker-socket, dan kan het ook in één container: zie [Eén container, zonder Docker-socket](#één-container-zonder-docker-socket).
+
 ## Installatie
 
 ```bash
@@ -154,6 +156,21 @@ Standaard luistert hij alleen op `127.0.0.1:7681`, met inlog via `WEB_USER` en `
   ```
 
   Doet de proxy de login al, dan kun je `-c ${WEB_USER}:${WEB_PASSWORD}` uit `command:` halen.
+
+## Eén container, zonder Docker-socket
+
+Met twee containers kan wie de webterminal bereikt via de Docker-socket in feite bij de hele host. Met `docker-compose.single.yml` draaien ttyd en het menu in `claude-code` zelf. Er is dan geen `claude-web`, geen socket en geen `docker exec`: het menu start tmux en Claude rechtstreeks. Wie de webterminal bereikt, heeft dezelfde rechten als Claude in de container, niet meer.
+
+```bash
+docker compose -f docker-compose.single.yml up -d --build
+```
+
+- Het image is hetzelfde `claude-code`, met daarbij ttyd, de webapp en het menu uit `claude-web/` (via de bouwcontext `web`, zie de compose). Zonder die context komt er niets bij; `docker-compose.yml` werkt dus zoals altijd.
+- `WEB=1` start de browserterminal op poort 7681, met dezelfde menu's, tabbalk en webapp.
+- **Inloggen**: `WEB_USER` en `WEB_PASSWORD`, zoals bij `claude-web`. Doet een reverse proxy de login al, zet dan `WEB_NO_LOGIN=1` en laat de proxy naar poort 7681 van `claude-code` doorsturen (zie [Bereikbaar maken](#bereikbaar-maken)). Zonder login én zonder `WEB_NO_LOGIN=1` start de terminal niet.
+- `WEB_ARGS` gaat mee naar ttyd, bijvoorbeeld `-O`: dan weigert ttyd websockets van een andere site.
+- Remote Control werkt zoals hieronder beschreven.
+- Gaat het om een bestaande compose-stack, neem dan de service uit `docker-compose.single.yml` over, met `context` en `additional_contexts` naar de mappen van deze repo. `additional_contexts` vraagt Docker Compose 2.17 of nieuwer.
 
 ## Zonder browser: console of `docker exec`
 
